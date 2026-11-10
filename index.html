@@ -478,6 +478,9 @@ const DM=(function(){
     return{type:'text',items};
   }
   // 2026-11 마스터 그룹웨어 개편: 새 상품 페이지(qty/pinfo.php) 소스를 예전 게시글(xe_content) 모양으로 바꿔서 같은 방식으로 읽어요
+  // 마스터 사진: 예전 게시판(attach/images) + 새 그룹웨어 업로드(qty/xd/i/images/p.php/…)
+  const MC_IMG=/attach\/images|\/xd\/i\/images\//;
+  function mcAbs(u){ u=String(u||'').replace(/&amp;/g,'&'); if(/^\/\//.test(u)) return 'https:'+u; if(/^https?:/i.test(u)) return u; if(/^\/?xd\/i\//.test(u)) return 'https://service.masterc.co.kr/qty/'+u.replace(/^\//,''); if(/^\//.test(u)) return 'https://service.masterc.co.kr'+u; return u; }
   function pinfoToXe(src){
     const d=new DOMParser().parseFromString(src,'text/html');
     const T=s=>String(s||'').replace(/\s+/g,' ').trim();
@@ -496,14 +499,14 @@ const DM=(function(){
     });
     const main=[...d.querySelectorAll('.ph img')].map(i=>i.getAttribute('src'));
     const pics=[...d.querySelectorAll('.pics img, img')].map(i=>i.getAttribute('src'));
-    const imgs=[...new Set(main.concat(pics).filter(u=>u&&/attach\/images/.test(u)))];
+    const imgs=[...new Set(main.concat(pics).map(mcAbs).filter(u=>u&&MC_IMG.test(u)))];
     return '<div class="xe_content">'+lines.map(H).join('<br>')+imgs.map(u=>'<img src="'+u+'">').join('')+'</div><!--AfterDocument';
   }
   function parse(src){
     if(!/xe_content/.test(src)&&/class="xv"|<details[^>]*class="sd"|class="pw"/.test(src)) src=pinfoToXe(src);
     let m=src.match(/class="[^"]*xe_content[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<!--AfterDocument/);
     let content=m?m[1]:(src.match(/class="[^"]*xe_content[^"]*"[^>]*>([\s\S]*)/)||[,src])[1];
-    let images=[...content.matchAll(/<img[^>]+src="([^"]+)"/g)].map(x=>x[1].replace('/./','/')).filter(u=>/attach\/images/.test(u));
+    let images=[...content.matchAll(/<img[^>]+src="([^"]+)"/g)].map(x=>mcAbs(x[1].replace('/./','/'))).filter(u=>MC_IMG.test(u));
     images=[...new Set(images)];
     let txt=content.replace(/<img[^>]*>/g,'').replace(/<\/p>|<br\s*\/?>|<\/div>|<hr[^>]*>/gi,'\n').replace(/<[^>]+>/g,'');
     txt=decodeEnt(txt);
