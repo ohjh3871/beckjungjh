@@ -49,7 +49,7 @@ if(/^BJREVSET1:/.test(raw)){
   const idxAll=async id=>{for(let p=1;p<=40;p++){const u=new URL(GW+'/business-review/api/v2/local_profiles/'+lp+'/reviews');u.searchParams.set('order','CREATED_AT_DESC');u.searchParams.set('page',p);u.searchParams.set('size','50');const j=await (await fetch(u,{credentials:'include'})).json();const i=(j.data||[]).findIndex(r=>r.id===id);if(i>=0)return (p-1)*50+i;if(!(j.meta&&p<j.meta.total_pages))break;}return -1;};
   const cardsDone=()=>[...document.querySelectorAll('button')].filter(x=>(x.textContent||'').trim()==='도움돼요').map(btn=>{let c=btn;for(let i=0;i<8&&c;i++){c=c.parentElement;if(c&&(c.innerText||'').length>20&&c.querySelectorAll('button').length>=2)break;}return {card:c,txt:c?c.innerText:''};}).filter(c=>/사장님의 답글/.test(c.txt));
   const commentOf=async id=>{try{const j=await (await fetch(GW+'/business-review/api/v2/reviews/'+id,{credentials:'include'})).json();return j&&j.data&&j.data.comment?String(j.data.comment.content||''):null;}catch(e){return null;}};
-  const matchCard=r=>{const nick=r[6],ct=nz(r[3]).slice(0,25);return cards().find(c=>c.txt.split('\n')[0].trim()===nick&&(!ct||nz(c.txt).includes(ct)));};
+  /* 2026-11: 후기 카드 첫 줄이 닉네임 대신 '실결제 후기'로 바뀜 → 내용으로 찾고, 같은 내용이 여럿이면 닉네임으로 좁혀요 */const pickCard=(L,r)=>{const nick=r[6],ct=nz(r[3]).slice(0,25);let m=L.filter(c=>ct?nz(c.txt).includes(ct):(nick&&c.txt.includes(nick)));if(m.length>1){const m2=m.filter(c=>nick&&c.txt.includes(nick));if(m2.length)m=m2;}return m[0];};const matchCard=r=>pickCard(cards(),r);
   const setVal=(ta,v)=>{const d=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');d.set.call(ta,v);ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}));};
   const hasComment=async id=>{try{const j=await (await fetch(GW+'/business-review/api/v2/reviews/'+id,{credentials:'include'})).json();return !!(j&&j.data&&j.data.comment);}catch(e){return false;}};
   const ok=[],bad=[];
@@ -79,7 +79,7 @@ if(/^BJREVSET1:/.test(raw)){
       try{
         const ix=await idxAll(id);if(ix<0){bad.push(id+' 수정 (목록에 없음)');continue;}
         const page=Math.floor(ix/5)+1;if(!(await goPage(page))){bad.push(id+' 수정 ('+page+'페이지로 못 감)');continue;}
-        await sleep(400);const ct=nz(r[3]).slice(0,25);const fc=()=>cardsDone().find(c=>c.txt.split('\n')[0].trim()===r[6]&&(!ct||nz(c.txt).includes(ct)));
+        await sleep(400);const fc=()=>pickCard(cardsDone(),r);
         let c=fc();if(!c){for(const p of [page-1,page+1]){if(p<1)continue;await goPage(p);await sleep(300);c=fc();if(c)break;}}
         if(!c){bad.push(id+' 수정 (화면에서 후기를 못 찾음)');continue;}
         c.card.scrollIntoView({block:'center'});const mb=[...c.card.querySelectorAll('button')].find(x=>(x.getAttribute('aria-label')||'')==='더보기');if(!mb){bad.push(id+' 수정 (더보기 버튼 없음)');continue;}
