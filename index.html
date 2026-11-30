@@ -430,7 +430,8 @@ const DM=(function(){
     '북구 도축장':'wh/bukgu.png','밀키트 창고':'wh/mealkit.png','대구 작업장':'wh/daegu.png','하남 창고':'wh/hanam.png',
     '녹돈 종합창고':'wh/nokdon.png','동해 창고':'wh/donghae.png','고령 창고':'wh/goryeong.png','오농 도축장':'wh/onong.png',
     '단독발송 도축장':'wh/dandok.png','창원 작업장':'wh/changwon.png','백정닷컴 선물세트':'wh/gift.png','김포 종합창고':'wh/gimpo.png',
-    '생고 작업장':'wh/saenggo.png','부산 창고':'wh/busan.png'
+    '생고 작업장':'wh/saenggo.png','부산 창고':'wh/busan.png',
+    '명품관':'https://ohjh3871.github.io/beckjungjh/assets/bj/wh/myeongpum.png'  // 2026-11-30 투뿔 No.9 명품관
   };
   const BJ_WH={}; Object.keys(BJ_WHIMG).forEach(k=>{ BJ_WH[k]=BJ_COMMON.concat([BJ_WHIMG[k]]); });
   const BJ_OUTRO='outro.png';
@@ -655,7 +656,7 @@ const DM=(function(){
     const pack=ph.length>=4?ph.slice(-2):[];                 // 끝 2장 = 중량·포장 (생성 기본값과 같은 약속)
     const body=ph.slice(0,ph.length-pack.length);
     let pi=0; const np=()=>(pi<body.length?body[pi++]:null);
-    let h=(BJ_WH[wh]||[]).map(f=>'<div class="bj-banner"><img src="'+esc(BJ_BASE+f)+'"></div>').join('');
+    let h=(BJ_WH[wh]||[]).map(f=>'<div class="bj-banner"><img src="'+esc(/^https?:/.test(f)?f:BJ_BASE+f)+'"></div>').join('');
     h+='<div class="bj-title"><div class="bj-frame"><span class="bj-c tl">❦</span><span class="bj-c tr">❦</span><span class="bj-c bl">❦</span><span class="bj-c br">❦</span>'
       +'<span class="bj-pill">'+esc(brand)+'</span><h1>'+esc(DATA.title)+'</h1><div class="bj-deco"></div>'
       +(DATA.subtitle?'<div class="bj-sub">'+esc(DATA.subtitle)+'</div>':'')+'</div></div>';
