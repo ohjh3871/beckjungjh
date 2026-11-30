@@ -738,13 +738,20 @@ const DM=(function(){
   // ===== 사진 위치·크기 조정 (사진 더블클릭 → 끌어서 위치, 휠로 확대) =====
   const PHOTO_SEL='.hero, .gimg, .gk-photo, .go-photo, .bj-hero, .bj-ph, .bj-packph, .ss-hero, .ss-ph, .ss-gp, .ss-packph';
   const POS={}, NAT={};
-  const bgUrl=el=>{const m=(el.style.backgroundImage||'').match(/url\(["']?(.*?)["']?\)/);return m?m[1]:'';};
+  const bgUrl=el=>{if(el.dataset&&el.dataset.src)return el.dataset.src;const m=(el.style.backgroundImage||'').match(/url\(["']?(.*?)["']?\)/);return m?m[1]:'';};
+  // 90도 회전: 돌린 사진을 그려서(data:) 배경으로 바꿔 끼움 — JPG·HTML에도 그대로 들어가요
+  const ROT={};
+  function rotUrl(u,r){r=((r%360)+360)%360;if(!r)return Promise.resolve(u);const key=u+'|'+r;if(ROT[key])return Promise.resolve(ROT[key]);
+    return new Promise(res=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{try{const sw=r%180!==0,cv=document.createElement('canvas');let w=i.naturalWidth,h=i.naturalHeight;const mx=1600,sc=Math.min(1,mx/Math.max(w,h));w=Math.round(w*sc);h=Math.round(h*sc);cv.width=sw?h:w;cv.height=sw?w:h;const g=cv.getContext('2d');g.translate(cv.width/2,cv.height/2);g.rotate(r*Math.PI/180);g.drawImage(i,-w/2,-h/2,w,h);res(ROT[key]=cv.toDataURL('image/jpeg',0.9));}catch(e){res(null);}};i.onerror=()=>res(null);i.src=u.startsWith('data:')?u:weserv(u);});}
   const posKey=el=>(el.className||'').replace(/\s*dm-adj/,'')+'|'+bgUrl(el);
   function natSize(u){if(NAT[u])return Promise.resolve(NAT[u]);return new Promise(r=>{const i=new Image();i.onload=()=>r(NAT[u]={w:i.naturalWidth,h:i.naturalHeight});i.onerror=()=>r(null);i.src=u.startsWith('data:')?u:weserv(u)+'&w=400';});}
   async function applyOne(el,p){
     p=p||POS[posKey(el)]; if(!p) return;
+    const src=bgUrl(el); let shown=src;
+    if(p.r){ if(!el.dataset.src)el.dataset.src=src; const d=await rotUrl(src,p.r); if(d){shown=d;el.style.backgroundImage="url('"+d+"')";el.dataset.rot=p.r;} }
+    else if(el.dataset.src){ el.style.backgroundImage="url('"+el.dataset.src+"')"; delete el.dataset.src; delete el.dataset.rot; }
     el.style.backgroundPosition=p.x.toFixed(1)+'% '+p.y.toFixed(1)+'%';
-    if(p.z>1.001){const n=await natSize(bgUrl(el)); if(n&&n.w){const W=el.offsetWidth,H=el.offsetHeight,sc=Math.max(W/n.w,H/n.h)*p.z; el.style.backgroundSize=Math.round(n.w*sc)+'px '+Math.round(n.h*sc)+'px';}}
+    if(p.z>1.001){const n=await natSize(shown); if(n&&n.w){const W=el.offsetWidth,H=el.offsetHeight,sc=Math.max(W/n.w,H/n.h)*p.z; el.style.backgroundSize=Math.round(n.w*sc)+'px '+Math.round(n.h*sc)+'px';}}
     else el.style.backgroundSize='';
   }
   function applyPos(){const pg=$('dm-page');if(!pg)return;pg.querySelectorAll(PHOTO_SEL).forEach(el=>{if(POS[posKey(el)])applyOne(el);});}
@@ -752,16 +759,17 @@ const DM=(function(){
   function adjBar(){let b=document.getElementById('dm-adjbar');if(b)return b;b=document.createElement('div');b.id='dm-adjbar';
     b.style.cssText='position:fixed;z-index:99999;background:#1c1917;color:#fff;border-radius:10px;padding:8px 10px;font:13px/1.4 sans-serif;display:none;gap:6px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3)';
     const bt=(t,f)=>{const x=document.createElement('button');x.textContent=t;x.style.cssText='border:0;border-radius:6px;padding:4px 9px;cursor:pointer;font:inherit;background:#44403c;color:#fff';x.onclick=e=>{e.stopPropagation();f();};return x;};
-    const tip=document.createElement('span');tip.textContent='끌어서 위치 · 휠로 확대';tip.style.marginRight='4px';
-    b.append(tip,bt('＋',()=>adjZoom(1.15)),bt('－',()=>adjZoom(1/1.15)),bt('↖',()=>adjSet(0,0)),bt('↗',()=>adjSet(100,0)),bt('가운데',()=>adjSet(50,50)),bt('↙',()=>adjSet(0,100)),bt('↘',()=>adjSet(100,100)),bt('원래대로',()=>{if(!ADJ)return;delete POS[ADJ.k];ADJ.p={x:50,y:50,z:1};ADJ.el.style.backgroundPosition='';ADJ.el.style.backgroundSize='';}),bt('완료',adjEnd));
+    const tip=document.createElement('span');tip.textContent='끌어서 위치 · 휠로 확대 · 90° 회전';tip.style.marginRight='4px';
+    b.append(tip,bt('⟲ 90°',()=>adjRot(-90)),bt('⟳ 90°',()=>adjRot(90)),bt('＋',()=>adjZoom(1.15)),bt('－',()=>adjZoom(1/1.15)),bt('↖',()=>adjSet(0,0)),bt('↗',()=>adjSet(100,0)),bt('가운데',()=>adjSet(50,50)),bt('↙',()=>adjSet(0,100)),bt('↘',()=>adjSet(100,100)),bt('원래대로',()=>{if(!ADJ)return;delete POS[ADJ.k];ADJ.p={x:50,y:50,z:1,r:0};if(ADJ.el.dataset.src){ADJ.el.style.backgroundImage="url('"+ADJ.el.dataset.src+"')";delete ADJ.el.dataset.src;}ADJ.el.style.backgroundPosition='';ADJ.el.style.backgroundSize='';}),bt('완료',adjEnd));
     b.lastChild.style.background='#b91c1c';document.body.appendChild(b);return b;}
   function adjPlace(){const b=adjBar();if(!ADJ){b.style.display='none';return;}const r=ADJ.el.getBoundingClientRect();b.style.display='flex';b.style.left=Math.max(8,r.left)+'px';b.style.top=Math.max(8,r.top-48)+'px';}
   function adjSave(){POS[ADJ.k]=ADJ.p;applyOne(ADJ.el,ADJ.p);}
   function adjSet(x,y){if(!ADJ)return;ADJ.p.x=x;ADJ.p.y=y;adjSave();}
+  function adjRot(d){if(!ADJ)return;ADJ.p.r=(((ADJ.p.r||0)+d)%360+360)%360;adjSave();}
   function adjZoom(f){if(!ADJ)return;ADJ.p.z=Math.min(4,Math.max(1,(ADJ.p.z||1)*f));adjSave();}
   function adjEnd(){if(!ADJ)return;ADJ.el.classList.remove('dm-adj');ADJ.el.style.cursor='';ADJ=null;adjPlace();}
   function adjStart(el){adjEnd();const k=posKey(el);let p=POS[k];
-    if(!p){const m=(el.style.backgroundPosition||'').match(/([\d.]+)%\s+([\d.]+)%/);p={x:m?+m[1]:50,y:m?+m[2]:50,z:1};}
+    if(!p){const m=(el.style.backgroundPosition||'').match(/([\d.]+)%\s+([\d.]+)%/);p={x:m?+m[1]:50,y:m?+m[2]:50,z:1,r:+(el.dataset.rot||0)};}
     ADJ={el,k,p:{...p}};el.classList.add('dm-adj');el.style.cursor='move';adjPlace();}
   document.addEventListener('dblclick',e=>{const pg=$('dm-page');if(!pg||!pg.contains(e.target))return;const el=e.target.closest(PHOTO_SEL);if(!el||!bgUrl(el))return;
     if(e.target!==el&&(e.target.textContent||'').trim())return; // 글자 더블클릭은 글자 수정
