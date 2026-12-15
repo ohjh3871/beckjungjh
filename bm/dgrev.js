@@ -30,7 +30,7 @@ if(/^BJREVSET1:/.test(raw)){
   const skip=(D.items||[]).length-list.length-edits.length;
   if(!list.length&&!edits.length){box.remove();alert('올리거나 고칠 답글이 없어요. 이미 반영돼 있어요.');return;}
   let msg='당근 후기 답글을 '+(list.length?'새로 '+list.length+'개 올리고':'')+(list.length&&edits.length?', ':'')+(edits.length?'기존 답글 '+edits.length+'개를 고칠':'')+'까요?\n(당근에 바로 공개돼요)\n';
-  edits.slice(0,5).forEach(x=>{const r=dby[x[0]];msg+='\n· [수정] '+r[6]+' +r[3].replace(/\s+/g,).slice(0,25)+\n   → '+String(x[1]).replace(/\s+/g,' ').slice(0,50)+'…';});
+  edits.slice(0,5).forEach(x=>{const r=dby[x[0]];msg+='\n· [수정] '+r[6]+' "'+r[3].replace(/\s+/g,' ').slice(0,25)+'"\n   → '+String(x[1]).replace(/\s+/g,' ').slice(0,50)+'…';});
   list.slice(0,8).forEach(x=>{const r=by[x[0]];msg+='\n· '+r[6]+' ('+(r[1]??'-')+'점) "'+r[3].replace(/\s+/g,' ').slice(0,30)+'"\n   → '+String(x[1]).replace(/\s+/g,' ').slice(0,50)+'…';});
   if(list.length>8)msg+='\n… 외 '+(list.length-8)+'개';
   if(skip)msg+='\n\n이미 답글이 있거나 목록에 없는 '+skip+'개는 건너뛰어요.';
@@ -82,7 +82,7 @@ if(/^BJREVSET1:/.test(raw)){
         await sleep(400);const fc=()=>pickCard(cardsDone(),r);
         let c=fc();if(!c){for(const p of [page-1,page+1]){if(p<1)continue;await goPage(p);await sleep(300);c=fc();if(c)break;}}
         if(!c){bad.push(id+' 수정 (화면에서 후기를 못 찾음)');continue;}
-        c.card.scrollIntoView({block:'center'});const mb=[...c.card.querySelectorAll('button')].find(x=>(x.getAttribute('aria-label')||'')==='더보기');if(!mb){bad.push(id+' 수정 (더보기 버튼 없음)');continue;}
+        c.card.scrollIntoView({block:'center'});const mb=[...c.card.querySelectorAll('button')].find(x=>/더보기/.test(x.getAttribute('aria-label')||''));if(!mb){bad.push(id+' 수정 (더보기 버튼 없음)');continue;}
         mb.click();let eb=null;for(let k=0;k<20&&!eb;k++){await sleep(100);eb=[...document.querySelectorAll('button,[role=menuitem]')].find(x=>(x.textContent||'').trim()==='수정');}
         if(!eb){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));bad.push(id+' 수정 (수정 메뉴 없음)');continue;}
         eb.click();let ta=null;for(let k=0;k<30&&!ta;k++){await sleep(100);ta=c.card.querySelector('textarea')||document.querySelector('textarea');}
